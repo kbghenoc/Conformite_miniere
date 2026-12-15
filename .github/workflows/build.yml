@@ -1,0 +1,41 @@
+name: Build APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Creer le projet Flutter
+        run: |
+          cp Lib/main.dart /tmp/main.dart
+          cp assets/IMG-20261215-WA7157.jpg /tmp/logo.jpg
+          flutter create --project-name conformite_miniere --org com.kbghenoc .
+          cp /tmp/main.dart lib/main.dart
+          flutter pub add shared_preferences pdf printing file_picker
+          flutter pub add --dev flutter_launcher_icons
+          mkdir -p assets
+          pip install pillow -q
+          python3 -c "from PIL import Image; im=Image.open('/tmp/logo.jpg').convert('RGB'); s=min(im.size); im=im.crop(((im.width-s)//2,(im.height-s)//2,(im.width+s)//2,(im.height+s)//2)).resize((1024,1024)); im.save('assets/icon.png')"
+          python3 - <<'PY'
+          t = open('pubspec.yaml').read()
+          t = t.replace('uses-material-design: true', 'uses-material-design: true\n  assets:\n    - assets/icon.png')
+          t += '\nflutter_launcher_icons:\n  android: true\n  image_path: "assets/icon.png"\n'
+          open('pubspec.yaml','w').write(t)
+          PY
+          dart run flutter_launcher_icons
+      - name: Compiler APK
+        run: flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
